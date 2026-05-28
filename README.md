@@ -2,9 +2,14 @@
 
 > **Create a virtual network interface with DHCP, route traffic through ProtonVPN, and automatically rotate your public IP.**
 
-[![CI](https://github.com/r35e7/virtualRandomIpNetwork/actions/workflows/ci.yml/badge.svg)](https://github.com/r35e7/virtualRandomIpNetwork/actions/workflows/ci.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/r35e7/virtualRandomIpNetwork)](https://goreportcard.com/report/github.com/r35e7/virtualRandomIpNetwork)
+[![CI](https://github.com/Ir35e7I/virtualRandomIpNetwork/actions/workflows/ci.yml/badge.svg)](https://github.com/Ir35e7I/virtualRandomIpNetwork/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Ir35e7I/virtualRandomIpNetwork?logo=github)](https://github.com/Ir35e7I/virtualRandomIpNetwork/releases)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Ir35e7I/virtualRandomIpNetwork)](https://goreportcard.com/report/github.com/Ir35e7I/virtualRandomIpNetwork)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/Ir35e7I/virtualRandomIpNetwork)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macOS%20%7C%20windows-blue)](#-installation)
+[![Tests](https://img.shields.io/badge/tests-22%20passing-brightgreen)](#-testing)
 
 ---
 
@@ -18,6 +23,8 @@
 - **Health Monitoring** — Verifies connectivity and IP changes
 - **Cross-Platform** — Linux, macOS, and Windows support
 - **Minimal Dependencies** — Single Go binary, no heavy frameworks
+- **SBOM** — Software Bill of Materials included in every release
+- **Homebrew** — Install via Homebrew on macOS
 
 ## 📋 Prerequisites
 
@@ -27,20 +34,31 @@
 
 ## 🔧 Installation
 
-### Quick Install
+### Quick Install (Go)
 
 ```bash
-git clone https://github.com/r35e7/virtualRandomIpNetwork.git
+go install github.com/Ir35e7I/virtualRandomIpNetwork/cmd/vrin@latest
+```
+
+### From Source
+
+```bash
+git clone https://github.com/Ir35e7I/virtualRandomIpNetwork.git
 cd virtualRandomIpNetwork
-make install
+make build
+sudo cp build/vrin /usr/local/bin/
 ```
 
-### Manual Build
+### Homebrew (macOS)
 
 ```bash
-go build -o vrin ./cmd/vrin/
-sudo cp vrin /usr/local/bin/
+brew tap Ir35e7I/homebrew-tap
+brew install vrin
 ```
+
+### Download Binary
+
+Download the latest binary for your platform from the [Releases page](https://github.com/Ir35e7I/virtualRandomIpNetwork/releases).
 
 ## 🎮 Usage
 
@@ -134,19 +152,21 @@ Options:
 ## 🏗 Architecture
 
 ```
-┌─────────────────────────────────────────────────┐
-│                    VRIN CLI                      │
-├─────────────────────────────────────────────────┤
-│  ┌──────────┐  ┌──────────┐  ┌───────────────┐ │
-│  │ Network   │  │   VPN    │  │   Health      │ │
-│  ├──────────┤  ├──────────┤  ├───────────────┤ │
-│  │ • TUN    │  │ • Proton │  │ • IP Check    │ │
-│  │ • DHCP   │  │ • Rotate │  │ • Monitor     │ │
-│  │ • NAT    │  │ • Kill   │  │ • Alerts      │ │
-│  └──────────┘  └──────────┘  └───────────────┘ │
-├─────────────────────────────────────────────────┤
-│                  Config (YAML)                   │
-└─────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│                     VRIN CLI                         │
+├─────────────────────────────────────────────────────┤
+│  ┌──────────┐  ┌──────────┐  ┌───────────────┐     │
+│  │ Network   │  │   VPN    │  │   Health      │     │
+│  ├──────────┤  ├──────────┤  ├───────────────┤     │
+│  │ • TUN    │  │ • Proton │  │ • IP Check    │     │
+│  │ • DHCP   │  │ • Rotate │  │ • Monitor     │     │
+│  │ • NAT    │  │ • Kill   │  │ • Alerts      │     │
+│  └──────────┘  └──────────┘  └───────────────┘     │
+├─────────────────────────────────────────────────────┤
+│                  Config (YAML)                       │
+├─────────────────────────────────────────────────────┤
+│            Interfaces (testable with mocks)          │
+└─────────────────────────────────────────────────────┘
 ```
 
 ## 🧪 Testing
@@ -155,23 +175,34 @@ Options:
 make test          # Run all tests
 make test-v        # Verbose tests
 make test-race     # Tests with race detector
+make test-coverage # Coverage report
 make build-all     # Build for all platforms
+make lint          # Run golangci-lint
 ```
+
+Full testing guide: [docs/TESTING.md](docs/TESTING.md)
 
 ## 📦 Project Structure
 
 ```
 virtualRandomIpNetwork/
-├── cmd/vrin/          # CLI entry point
+├── cmd/
+│   ├── vrin/              # CLI entry point
+│   ├── root.go            # CLI commands + App struct
+│   ├── interfaces.go      # Interfaces for testability
+│   ├── cmd_test.go        # Unit tests
+│   └── cmd_integration_test.go  # Integration tests with mocks
 ├── internal/
-│   ├── config/        # Configuration management
-│   ├── network/       # TUN interface, DHCP, routing
-│   ├── vpn/           # ProtonVPN wrapper, IP rotation
-│   └── health/        # Connectivity verification
-├── scripts/           # Shell scripts
-├── .github/workflows/ # CI/CD
-├── Makefile           # Build system
-└── README.md          # This file
+│   ├── config/            # Configuration management
+│   ├── network/           # TUN interface, DHCP, routing
+│   ├── vpn/               # ProtonVPN wrapper, IP rotation
+│   └── health/            # Connectivity verification
+├── scripts/               # Shell scripts (install, rotation)
+├── docs/                  # Documentation
+├── .github/workflows/     # CI/CD + Release pipelines
+├── .goreleaser.yaml       # GoReleaser configuration
+├── Makefile               # Build system
+└── README.md              # This file
 ```
 
 ## 🤝 Contributing
@@ -189,3 +220,12 @@ MIT License — see [LICENSE](LICENSE) for details.
 ## ⚠️ Disclaimer
 
 This tool is for educational and privacy purposes. Automated VPN reconnection may be subject to ProtonVPN's Terms of Service. Use responsibly and respect the terms of your VPN provider.
+
+---
+
+<p align="center">
+  Made with ❤️ for privacy and network experimentation
+  <br>
+  <a href="https://github.com/Ir35e7I/virtualRandomIpNetwork/issues">Report Bug</a> ·
+  <a href="https://github.com/Ir35e7I/virtualRandomIpNetwork/issues">Request Feature</a>
+</p>

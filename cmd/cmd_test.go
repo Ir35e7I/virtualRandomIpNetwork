@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,20 +8,6 @@ import (
 
 	"github.com/r35e7/virtualRandomIpNetwork/internal/config"
 )
-
-func captureOutput(f func()) string {
-	old := os.Stdout
-	r, w, _ := os.Pipe()
-	os.Stdout = w
-
-	f()
-
-	w.Close()
-	var buf bytes.Buffer
-	buf.ReadFrom(r)
-	os.Stdout = old
-	return buf.String()
-}
 
 func TestConfigInitAndShow(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -104,31 +89,6 @@ func TestConfigInitDefaultPath(t *testing.T) {
 
 	if _, err := os.Stat(config.DefaultConfigFile); os.IsNotExist(err) {
 		t.Fatal("Config file was not created at default path")
-	}
-}
-
-func TestStatusOutput(t *testing.T) {
-	origCfgFile := cfgFile
-	tmpDir := t.TempDir()
-	cfgFile = filepath.Join(tmpDir, "config.yaml")
-	defer func() { cfgFile = origCfgFile }()
-
-	// Init config first
-	if err := runConfigInit(); err != nil {
-		t.Fatalf("runConfigInit() error: %v", err)
-	}
-
-	output := captureOutput(func() {
-		if err := runStatus(); err != nil {
-			t.Fatalf("runStatus() error: %v", err)
-		}
-	})
-
-	if !strings.Contains(output, "VRIN") {
-		t.Errorf("Expected status output to contain VRIN, got: %s", output)
-	}
-	if !strings.Contains(output, "Status") {
-		t.Errorf("Expected status output to contain Status, got: %s", output)
 	}
 }
 

@@ -1,0 +1,105 @@
+# GoReleaser configuration for VRIN.
+# See https://goreleaser.com for more information.
+version: 2
+
+project_name: vrin
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: vrin
+    main: ./cmd/vrin
+    binary: vrin
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X main.Version={{ .Version }}
+      - -X main.Commit={{ .Commit }}
+      - -X main.BuildTime={{ .Date }}
+
+archives:
+  - id: vrin
+    formats: ["tar.gz"]
+    format_overrides:
+      - goos: windows
+        format: zip
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_
+      {{- if eq .Os "darwin" }}macOS
+      {{- else }}{{ .Os }}{{ end }}_
+      {{- .Arch }}
+    files:
+      - LICENSE
+      - README.md
+      - scripts/proton-rotate.sh
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+snapshot:
+  name_template: "{{ .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^Format:"
+
+sboms:
+  - id: vrin-sbom
+    artifacts: archive
+
+release:
+  github:
+    owner: Ir35e7I
+    name: virtualRandomIpNetwork
+  header: |
+    ## VRIN {{ .Version }} — Virtual Random IP Network
+
+    ### 📥 Downloads
+    Download the binary for your platform from the assets below.
+
+    ### 🚀 Quick Install
+    ```bash
+    # Linux/macOS
+    tar -xzf vrin_{{ .Version }}_*.tar.gz
+    sudo install vrin /usr/local/bin/
+
+    # Or use the install script
+    curl -sfL https://github.com/Ir35e7I/virtualRandomIpNetwork/releases/download/{{ .Tag }}/install.sh | bash
+    ```
+  footer: |
+    ### 📋 Changelog
+    See the [full changelog](https://github.com/Ir35e7I/virtualRandomIpNetwork/compare/{{ .PreviousTag }}...{{ .Tag }}) for details.
+
+brews:
+  - name: vrin
+    repository:
+      owner: Ir35e7I
+      name: homebrew-tap
+    commit_author:
+      name: goreleaser-bot
+      email: bot@goreleaser.com
+    homepage: "https://github.com/Ir35e7I/virtualRandomIpNetwork"
+    description: "VRIN — Virtual Random IP Network. CLI tool to create virtual TUN interfaces with DHCP and automatic ProtonVPN IP rotation."
+    license: "MIT"
+    test: |
+      system "#{bin}/vrin --version"
+    install: |
+      bin.install "vrin"

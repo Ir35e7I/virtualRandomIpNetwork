@@ -14,7 +14,6 @@ import (
 
 	"github.com/r35e7/virtualRandomIpNetwork/internal/config"
 	"github.com/r35e7/virtualRandomIpNetwork/internal/health"
-	"github.com/r35e7/virtualRandomIpNetwork/internal/network"
 	"github.com/r35e7/virtualRandomIpNetwork/internal/vpn"
 	"github.com/spf13/cobra"
 )
@@ -23,32 +22,48 @@ var (
 	cfgFile  string
 	verbose  bool
 	logLevel = new(slog.LevelVar)
+
+	// Version is set at build time via -ldflags in cmd/vrin/main.go.
+	Version = "dev"
 )
 
 // App holds the application state for the VRIN service.
-// This avoids global state and makes the application testable and scalable.
+// This avoids global state and makes the application scalable and testable.
 type App struct {
 	mu sync.Mutex
 
 	Config     *config.Config
-	TUN        *network.TUNInterface
-	DHCP       *network.DHCPServer
-	Router     *network.RoutingManager
-	Client     *vpn.ProtonVPNClient
-	Rotator    *vpn.RotationManager
+	TUN        TUNInterface
+	DHCP       DHCPServer
+	Router     RoutingManager
+	Client     VPNClient
+	Rotator    Rotator
 	CancelFunc context.CancelFunc
 	Running    bool
+
+	// Factories for dependency injection (used for testing with mocks)
+	netFactory NetworkFactory
+	vpnFactory VPNFactory
 }
 
-// NewApp creates a new App instance.
+// NewApp creates a new App instance with default factories.
 func NewApp() *App {
-	return &App{}
+	return &App{
+		netFactory: &defaultNetworkFactory{},
+		vpnFactory: &defaultVPNFactory{},
+	}
+}
+
+// tunName extracts the name from a TUNInterface.
+func tunName(t TUNInterface) string {
+	return t.InterfaceName()
 }
 
 // rootCmd represents the base command.
 var rootCmd = &cobra.Command{
 	Use:   "vrin",
 	Short: "Virtual Random IP Network — virtual network with automatic VPN IP rotation",
+	Version: Version,
 	Long: `VRIN (Virtual Random IP Network) creates a virtual network interface
 with DHCP server and automatically rotates your public IP through ProtonVPN.
 
@@ -198,14 +213,14 @@ func (a *App) Start(ctx context.Context) error {
 		"gateway", cfg.Network.GatewayIP,
 	)
 
-	tun, err := network.NewTUNInterface(cfg.Network.InterfaceName, subnet, gatewayIP)
+	tun, err := a.netFactory.NewTUNInterface(cfg.Network.InterfaceName, subnet, gatewayIP)
 	if err != nil {
 		return fmt.Errorf("creating TUN interface: %w", err)
 	}
 	a.TUN = tun
 
 	// Set up routing/NAT
-	router := network.NewRoutingManager(tun.Name, cfg.Network.Subnet)
+	router := a.netFactory.NewRoutingManager(tunName(tun), cfg.Network.Subnet)
 	a.Router = router
 	if err := router.SetupNAT(); err != nil {
 		slog.Warn("NAT setup failed (may need root)", "error", err)
@@ -222,7 +237,7 @@ func (a *App) Start(ctx context.Context) error {
 		}
 	}
 
-	dhcp := network.NewDHCPServer(tun, dhcpStart, dhcpEnd, gatewayIP, subnet, dnsAddrs, cfg.Network.LeaseDuration)
+	dhcp := a.netFactory.NewDHCPServer(tun, dhcpStart, dhcpEnd, gatewayIP, subnet, dnsAddrs, cfg.Network.LeaseDuration)
 	a.DHCP = dhcp
 	if err := dhcp.Start(); err != nil {
 		a.Stop()
@@ -233,7 +248,7 @@ func (a *App) Start(ctx context.Context) error {
 	)
 
 	// Initialize ProtonVPN client
-	client := vpn.NewProtonVPN(cfg.VPN.KillSwitch)
+	client := a.vpnFactory.NewProtonVPN(cfg.VPN.KillSwitch)
 	a.Client = client
 
 	// Connect to VPN
@@ -244,7 +259,7 @@ func (a *App) Start(ctx context.Context) error {
 
 	// Start IP rotation
 	if cfg.VPN.Rotation.Enabled {
-		rotator := vpn.NewRotationManager(
+		rotator := a.vpnFactory.NewRotationManager(
 			client,
 			cfg.VPN.Rotation.Interval,
 			cfg.VPN.Rotation.RandomServer,
@@ -269,7 +284,7 @@ func (a *App) Start(ctx context.Context) error {
 	)
 
 	go checker.Watch(ctx, func(oldIP, newIP string) {
-		slog.Info("🌐 Public IP changed", "old", oldIP, "new", newIP)
+		slog.Info("Public IP changed", "old", oldIP, "new", newIP)
 	})
 
 	a.mu.Lock()
