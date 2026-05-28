@@ -71,7 +71,7 @@ jobs:
           go build -o vrin-${{ matrix.goos }}-${{ matrix.goarch }} ./cmd/vrin/
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vrin-${{ matrix.goos }}-${{ matrix.goarch }}
           path: vrin-${{ matrix.goos }}-${{ matrix.goarch }}
