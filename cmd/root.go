@@ -225,7 +225,7 @@ func (a *App) Start(ctx context.Context) error {
 	dhcp := network.NewDHCPServer(tun, dhcpStart, dhcpEnd, gatewayIP, subnet, dnsAddrs, cfg.Network.LeaseDuration)
 	a.DHCP = dhcp
 	if err := dhcp.Start(); err != nil {
-		a.cleanupTUN()
+		a.Stop()
 		return fmt.Errorf("starting DHCP server: %w", err)
 	}
 	slog.Info("DHCP server started",

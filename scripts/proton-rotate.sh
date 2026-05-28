@@ -89,10 +89,17 @@ done
 
 # Check dependencies
 check_deps() {
-    if ! command -v protonvpn-cli &>/dev/null; then
-        echo -e "${RED}Error: protonvpn-cli not found.${NC}"
+    if ! command -v protonvpn-cli &>/dev/null && ! command -v protonvpn &>/dev/null; then
+        echo -e "${RED}Error: ProtonVPN CLI not found.${NC}"
         echo "Install it from: https://protonvpn.com/support/linux-vpn-tool/"
         exit 1
+    fi
+
+    # Alias: use whichever is available
+    if command -v protonvpn &>/dev/null; then
+        PROTONVPN_CMD="protonvpn"
+    else
+        PROTONVPN_CMD="protonvpn-cli"
     fi
 
     if ! command -v curl &>/dev/null; then
@@ -114,10 +121,10 @@ connect_vpn() {
 
     if [ -n "$target" ]; then
         echo -e "${CYAN}→ Connecting to ProtonVPN: ${target}${NC}"
-        protonvpn-cli connect "$target" 2>&1
+        $PROTONVPN_CMD connect "$target" 2>&1
     else
         echo -e "${CYAN}→ Connecting to ProtonVPN (fastest)${NC}"
-        protonvpn-cli connect 2>&1
+        $PROTONVPN_CMD connect 2>&1
     fi
 }
 
@@ -141,7 +148,7 @@ rotate_ip() {
 
     # Disconnect
     echo -e "${CYAN}→ Disconnecting...${NC}"
-    protonvpn-cli disconnect 2>&1 || true
+    $PROTONVPN_CMD disconnect 2>&1 || true
     sleep 2
 
     # Connect

@@ -58,9 +58,9 @@ lint:
 
 ## Install: Build and install to GOPATH/bin
 install: build
-	@mkdir -p $(GOPATH)/bin
-	cp $(BUILD_DIR)/$(BINARY_NAME) $(GOPATH)/bin/
-	@echo "✓ Installed to $(GOPATH)/bin/$(BINARY_NAME)"
+	@mkdir -p $(shell go env GOPATH)/bin
+	cp $(BUILD_DIR)/$(BINARY_NAME) $(shell go env GOPATH)/bin/
+	@echo "✓ Installed to $(shell go env GOPATH)/bin/$(BINARY_NAME)"
 
 ## System install (requires root)
 install-system: build
