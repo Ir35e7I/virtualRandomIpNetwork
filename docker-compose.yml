@@ -1,0 +1,48 @@
+version: "3.9"
+
+services:
+  vrin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    image: vrin:latest
+    container_name: vrin-test
+    network_mode: "host"  # Required for TUN interface and NAT
+    cap_add:
+      - NET_ADMIN       # For TUN interface creation
+      - SYS_MODULE      # For tun module
+    devices:
+      - /dev/net/tun:/dev/net/tun  # TUN device
+    volumes:
+      - vrin-config:/root/.vrin     # Persist config
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - TZ=${TZ:-UTC}
+    stdin_open: true
+    tty: true
+    command: ["start", "--verbose"]
+
+  # Helper service for quick tests
+  vrin-test:
+    profiles:
+      - test
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    image: vrin-builder:latest
+    container_name: vrin-test-runner
+    working_dir: /src
+    volumes:
+      - .:/src
+      - gomod-cache:/go/pkg/mod
+    command: >
+      sh -c "go test -v -count=1 -race ./..."
+
+volumes:
+  vrin-config:
+  gomod-cache:

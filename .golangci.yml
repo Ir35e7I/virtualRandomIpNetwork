@@ -1,0 +1,107 @@
+# golangci-lint configuration for VRIN.
+# See https://golangci-lint.run/usage/configuration/ for reference.
+
+version: "2"
+
+linters:
+  enable:
+    - errcheck      # Check for unchecked errors
+    - gosimple      # Suggest code simplifications
+    - govet         # Report suspicious constructs
+    - ineffassign   # Detect ineffective assignments
+    - staticcheck   # Static analysis
+    - typecheck     # Like `go vet` on steroids
+    - unused        # Check for unused constants, variables, functions, and types
+    - bodyclose     # Check that HTTP response bodies are closed
+    - gosec         # Security checks
+    - noctx         # Find function calls that should use context.Context
+    - prealloc      # Slice preallocation suggestions
+    - whitespace    # Whitespace linting
+    - revive        # Drop-in replacement for golint
+    - stylecheck    # Style conventions
+    - testifylint   # Checks for common mistakes with testify
+    - thelper       # Detects test helper without t.Helper()
+    - usestdlibvars # Suggests using standard library variables
+  disable:
+    - cyclop
+    - funlen
+    - gocognit
+    - lll           # Long line length (too strict for CLI help text)
+linters-settings:
+  errcheck:
+    check-type-assertions: true
+    check-blank: false
+    
+  govet:
+    check-shadowing: false
+    enable:
+      - fieldalignment
+      - nilness
+    
+  gosec:
+    excludes:
+      - G204  # Subprocess execution (needed for ProtonVPN CLI calls)
+      - G402  # TLS InsecureSkipVerify (not applicable)
+    
+  revive:
+    rules:
+      - name: exported
+        severity: warning
+      - name: blank-imports
+      - name: context-as-argument
+      - name: context-keys-type
+      - name: dot-imports
+      - name: error-return
+      - name: error-strings
+      - name: error-naming
+      - name: if-return
+      - name: increment-decrement
+      - name: var-naming
+      - name: var-declaration
+      - name: package-comments
+      - name: range
+      - name: receiver-naming
+      - name: time-naming
+      - name: unexported-return
+      - name: indent-error-flow
+      - name: errorf
+      - name: empty-block
+      - name: superfluous-else
+      - name: unused-parameter
+      - name: unreachable-code
+      - name: redefines-builtin-id
+
+  staticcheck:
+    checks:
+      - all
+      - -SA1019  # Using deprecated identifier
+    
+  stylecheck:
+    checks:
+      - all
+      - -ST1000  # Package documentation
+      - -ST1003  # Identifier naming
+
+issues:
+  exclude-rules:
+    - path: cmd/interfaces.go
+      text: "exported: exported type"
+      linters:
+        - revive
+    
+    - path: _test\.go
+      linters:
+        - errcheck
+        - gosec
+        - noctx
+    
+    - path: cmd/
+      text: "context-as-argument"
+      linters:
+        - revive
+
+run:
+  timeout: 5m
+  tests: true
+  build-tags:
+    - integration
