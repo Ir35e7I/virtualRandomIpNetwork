@@ -90,10 +90,10 @@ func TestIsInPool(t *testing.T) {
 		{"10.200.0.10", true},
 		{"10.200.0.15", true},
 		{"10.200.0.20", true},
-		{"10.200.0.1", false},   // Gateway, outside pool
-		{"10.200.0.21", false},  // Above pool
-		{"10.200.0.9", false},   // Below pool
-		{"192.168.1.1", false},  // Different subnet
+		{"10.200.0.1", false},  // Gateway, outside pool
+		{"10.200.0.21", false}, // Above pool
+		{"10.200.0.9", false},  // Below pool
+		{"192.168.1.1", false}, // Different subnet
 	}
 
 	for _, tt := range tests {

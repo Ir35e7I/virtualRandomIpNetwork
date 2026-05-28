@@ -24,15 +24,15 @@ const (
 
 // DHCPOption tags
 const (
-	optionSubnetMask     = byte(1)
-	optionRouter         = byte(3)
-	optionDNSServers     = byte(6)
-	optionDomainName     = byte(15)
-	optionLeaseTime      = byte(51)
+	optionSubnetMask      = byte(1)
+	optionRouter          = byte(3)
+	optionDNSServers      = byte(6)
+	optionDomainName      = byte(15)
+	optionLeaseTime       = byte(51)
 	optionDHCPMessageType = byte(53)
-	optionServerID       = byte(54)
-	optionRenewalTime    = byte(58)
-	optionRebindingTime  = byte(59)
+	optionServerID        = byte(54)
+	optionRenewalTime     = byte(58)
+	optionRebindingTime   = byte(59)
 )
 
 // Lease represents a DHCP lease.
@@ -52,13 +52,13 @@ type DHCPServer struct {
 	dnsAddrs  []net.IP
 	leaseDur  time.Duration
 
-	mu        sync.Mutex
-	leases    map[string]*Lease      // MAC -> Lease (confirmed via REQUEST/ACK)
-	offers    map[string]net.IP      // MAC -> offered IP (provisional, from DISCOVER/OFFER)
-	usedIPs   map[string]string      // IP string -> MAC that holds it
-	iface     *TUNInterface
-	conn      *net.UDPConn
-	stopCh    chan struct{}
+	mu      sync.Mutex
+	leases  map[string]*Lease // MAC -> Lease (confirmed via REQUEST/ACK)
+	offers  map[string]net.IP // MAC -> offered IP (provisional, from DISCOVER/OFFER)
+	usedIPs map[string]string // IP string -> MAC that holds it
+	iface   *TUNInterface
+	conn    *net.UDPConn
+	stopCh  chan struct{}
 }
 
 // NewDHCPServer creates a new DHCP server for the virtual network.
@@ -387,23 +387,23 @@ func (s *DHCPServer) buildResponse(xid []byte, mac net.HardwareAddr, ip net.IP, 
 	packet := make([]byte, 240+64) // Enough for typical options
 
 	// BOOTP header
-	packet[0] = 2                         // Boot reply
-	packet[1] = 1                         // Ethernet
-	packet[2] = 6                         // Hardware address length
-	packet[3] = 0                         // Hops
-	copy(packet[4:8], xid)               // Transaction ID
-	packet[8] = 0                         // Seconds elapsed
+	packet[0] = 2          // Boot reply
+	packet[1] = 1          // Ethernet
+	packet[2] = 6          // Hardware address length
+	packet[3] = 0          // Hops
+	copy(packet[4:8], xid) // Transaction ID
+	packet[8] = 0          // Seconds elapsed
 	packet[9] = 0
-	packet[10] = 0                        // Bootp flags (unicast)
+	packet[10] = 0 // Bootp flags (unicast)
 	packet[11] = 0
-	packet[12] = 0                        // ciaddr (client IP)
+	packet[12] = 0 // ciaddr (client IP)
 	packet[13] = 0
 	packet[14] = 0
 	packet[15] = 0
-	copy(packet[16:20], ip)              // yiaddr (your IP)
-	copy(packet[20:24], s.gateway)       // siaddr (server IP)
-	copy(packet[24:28], s.gateway)       // giaddr (relay agent)
-	copy(packet[28:34], mac)             // Client hardware address
+	copy(packet[16:20], ip)        // yiaddr (your IP)
+	copy(packet[20:24], s.gateway) // siaddr (server IP)
+	copy(packet[24:28], s.gateway) // giaddr (relay agent)
+	copy(packet[28:34], mac)       // Client hardware address
 	// 16 bytes of padding (zeros)
 	// Server hostname (64 bytes) - zeros
 	// Boot file name (128 bytes) - zeros

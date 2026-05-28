@@ -84,10 +84,10 @@ type HealthConfig struct {
 func DefaultConfig() *Config {
 	return &Config{
 		Network: NetworkConfig{
-			Subnet:         "10.200.0.0/24",
-			InterfaceName:  "vrin0",
-			GatewayIP:      "10.200.0.1",
-			LeaseDuration:  24 * time.Hour,
+			Subnet:        "10.200.0.0/24",
+			InterfaceName: "vrin0",
+			GatewayIP:     "10.200.0.1",
+			LeaseDuration: 24 * time.Hour,
 			DHCPRange: DHCPRange{
 				Start: "10.200.0.10",
 				End:   "10.200.0.100",
