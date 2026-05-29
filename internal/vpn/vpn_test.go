@@ -82,7 +82,7 @@ func TestParseStatusTextWithColonInValue(t *testing.T) {
 
 func TestRotationManagerInit(t *testing.T) {
 	client := NewProtonVPN(true)
-	rotator := NewRotationManager(client, 300, true, []string{}, []string{})
+	rotator := NewRotationManager(client, 300, true, false, []string{}, []string{})
 
 	if rotator == nil {
 		t.Fatal("NewRotationManager() returned nil")

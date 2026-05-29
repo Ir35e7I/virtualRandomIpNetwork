@@ -178,6 +178,10 @@ func (m *mockRotator) ForceRotate() error {
 	return m.forceErr
 }
 
+func (m *mockRotator) SetOnRotate(f func(oldIP, newIP, server string)) {}
+func (m *mockRotator) SetOnError(f func(err error))                  {}
+func (m *mockRotator) SetGetInterval(f func() time.Duration)        {}
+
 // mockFactory creates mock components for testing.
 type mockFactory struct {
 	TUN     *mockTUN
@@ -221,7 +225,7 @@ func (f *mockFactory) NewProtonVPN(killSwitch bool) VPNClient {
 	return f.VPN
 }
 
-func (f *mockFactory) NewRotationManager(client VPNClient, interval time.Duration, randomServer bool, countries, features []string) Rotator {
+func (f *mockFactory) NewRotationManager(client VPNClient, interval time.Duration, randomServer bool, stealth bool, countries, features []string) Rotator {
 	return f.Rotator
 }
 

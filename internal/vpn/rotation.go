@@ -14,6 +14,7 @@ type RotationManager struct {
 	client       *ProtonVPNClient
 	interval     time.Duration
 	randomServer bool
+	stealth      bool
 	countries    []string
 	features     []string
 
@@ -22,12 +23,15 @@ type RotationManager struct {
 	currentIP   string
 	currentSrv  string
 	rotateCount int
+	startTime   time.Time
 	cancel      context.CancelFunc
 
 	// OnRotate is called after each successful IP rotation.
 	OnRotate func(oldIP, newIP, server string)
 	// OnError is called when rotation fails.
 	OnError func(err error)
+	// GetInterval is called to get the next rotation interval (supports stealth mode).
+	GetInterval func() time.Duration
 }
 
 // RotationStats provides statistics about the rotation process.
@@ -40,11 +44,12 @@ type RotationStats struct {
 }
 
 // NewRotationManager creates a new rotation manager.
-func NewRotationManager(client *ProtonVPNClient, interval time.Duration, randomServer bool, countries, features []string) *RotationManager {
+func NewRotationManager(client *ProtonVPNClient, interval time.Duration, randomServer, stealth bool, countries, features []string) *RotationManager {
 	return &RotationManager{
 		client:       client,
 		interval:     interval,
 		randomServer: randomServer,
+		stealth:      stealth,
 		countries:    countries,
 		features:     features,
 	}
@@ -81,13 +86,20 @@ func (r *RotationManager) Start(ctx context.Context) error {
 	}
 
 	r.running = true
+	r.startTime = time.Now()
 	ctx, r.cancel = context.WithCancel(ctx)
 
 	go r.rotationLoop(ctx)
 
+	intervalStr := r.interval.String()
+	if r.stealth {
+		intervalStr = fmt.Sprintf("~%s (±50%% jitter)", r.interval)
+	}
+
 	slog.Info("IP rotation manager started",
-		"interval", r.interval,
+		"interval", intervalStr,
 		"random_server", r.randomServer,
+		"stealth", r.stealth,
 	)
 	return nil
 }
@@ -118,29 +130,62 @@ func (r *RotationManager) ForceRotate() error {
 	return r.rotate()
 }
 
+// SetOnRotate sets the callback for successful rotations.
+func (r *RotationManager) SetOnRotate(f func(oldIP, newIP, server string)) {
+	r.OnRotate = f
+}
+
+// SetOnError sets the callback for rotation errors.
+func (r *RotationManager) SetOnError(f func(err error)) {
+	r.OnError = f
+}
+
+// SetGetInterval sets the callback for determining the next rotation interval.
+func (r *RotationManager) SetGetInterval(f func() time.Duration) {
+	r.GetInterval = f
+}
+
 // Stats returns current rotation statistics.
 func (r *RotationManager) Stats() *RotationStats {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	uptime := ""
+	if !r.startTime.IsZero() {
+		uptime = time.Since(r.startTime).Round(time.Second).String()
+	}
 
 	return &RotationStats{
 		Running:     r.running,
 		CurrentIP:   r.currentIP,
 		CurrentSrv:  r.currentSrv,
 		RotateCount: r.rotateCount,
+		Uptime:      uptime,
 	}
 }
 
 func (r *RotationManager) rotationLoop(ctx context.Context) {
-	ticker := time.NewTicker(r.interval)
-	defer ticker.Stop()
-
 	for {
+		// Determine next interval (supports stealth mode jitter)
+		nextInterval := r.interval
+		if r.GetInterval != nil {
+			nextInterval = r.GetInterval()
+		} else if r.stealth {
+			// Default stealth: randomize by 50%
+			jitter := time.Duration(float64(r.interval) * (0.5 + rand.Float64()))
+			nextInterval = jitter
+		}
+
+		timer := time.NewTimer(nextInterval)
+
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-ticker.C:
-			slog.Debug("Scheduled IP rotation triggered")
+		case <-timer.C:
+			slog.Debug("Scheduled IP rotation triggered",
+				"interval_used", nextInterval,
+			)
 			if err := r.rotate(); err != nil {
 				slog.Error("IP rotation failed", "error", err)
 				if r.OnError != nil {
@@ -152,12 +197,11 @@ func (r *RotationManager) rotationLoop(ctx context.Context) {
 }
 
 func (r *RotationManager) rotate() error {
-	oldIP := r.currentIP
-	_ = oldIP
+	startTime := time.Now()
 
 	// Get the current IP before rotation
 	status, _ := r.client.Status()
-	oldIP = status.IP
+	oldIP := status.IP
 
 	// Determine the next server
 	server := r.selectServer()
@@ -177,6 +221,7 @@ func (r *RotationManager) rotate() error {
 
 	// Verify the new IP
 	newStatus, err := r.client.Status()
+	duration := time.Since(startTime)
 	if err != nil {
 		slog.Warn("Could not verify new IP after rotation", "error", err)
 	} else {
@@ -190,6 +235,7 @@ func (r *RotationManager) rotate() error {
 			"old_ip", oldIP,
 			"new_ip", newStatus.IP,
 			"server", newStatus.Server,
+			"duration", duration.Round(time.Millisecond),
 			"total_rotations", r.rotateCount,
 		)
 

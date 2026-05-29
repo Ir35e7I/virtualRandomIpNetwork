@@ -44,6 +44,9 @@ type Rotator interface {
 	Start(ctx context.Context) error
 	Stop() error
 	ForceRotate() error
+	SetOnRotate(f func(oldIP, newIP, server string))
+	SetOnError(f func(err error))
+	SetGetInterval(f func() time.Duration)
 }
 
 // NetworkFactory creates network components. Useful for testing with mocks.
@@ -63,7 +66,7 @@ type NetworkFactory interface {
 // VPNFactory creates VPN components. Useful for testing with mocks.
 type VPNFactory interface {
 	NewProtonVPN(killSwitch bool) VPNClient
-	NewRotationManager(client VPNClient, interval time.Duration, randomServer bool, countries, features []string) Rotator
+	NewRotationManager(client VPNClient, interval time.Duration, randomServer bool, stealth bool, countries, features []string) Rotator
 }
 
 // tunWrapper wraps *network.TUNInterface to add InterfaceName() method.
@@ -108,6 +111,6 @@ func (f *defaultVPNFactory) NewProtonVPN(killSwitch bool) VPNClient {
 	return vpn.NewProtonVPN(killSwitch)
 }
 
-func (f *defaultVPNFactory) NewRotationManager(client VPNClient, interval time.Duration, randomServer bool, countries, features []string) Rotator {
-	return vpn.NewRotationManager(client.(*vpn.ProtonVPNClient), interval, randomServer, countries, features)
+func (f *defaultVPNFactory) NewRotationManager(client VPNClient, interval time.Duration, randomServer bool, stealth bool, countries, features []string) Rotator {
+	return vpn.NewRotationManager(client.(*vpn.ProtonVPNClient), interval, randomServer, stealth, countries, features)
 }
