@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # ============================================================
 # Stage 2: Runtime
 # ============================================================
-FROM alpine:3.21
+FROM alpine:3.24
 
 RUN apk add --no-cache \
     ca-certificates \
